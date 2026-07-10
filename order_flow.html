@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flow Luồng Xử Lý Đơn Hàng POS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1400px;
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 12px 20px;
+            border: none;
+            background: #f5f5f5;
+            color: #666;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px 6px 0 0;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn:hover {
+            background: #e8e8e8;
+        }
+
+        .tab-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Flow Container */
+        .flow-container {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            overflow-x: auto;
+            padding: 20px 0;
+        }
+
+        .flow-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            min-height: 120px;
+        }
+
+        .flow-item {
+            flex: 0 0 auto;
+            width: 180px;
+        }
+
+        .flow-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .flow-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .flow-box.step-1 { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .flow-box.step-2 { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .flow-box.step-3 { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .flow-box.step-4 { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .flow-box.step-5 { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .flow-box.step-6 { background: linear-gradient(135deg, #30cfd0 0%, #330867 100%); }
+        .flow-box.step-7 { background: linear-gradient(135deg, #ff9a56 0%, #ff6a88 100%); }
+        .flow-box.step-8 { background: linear-gradient(135deg, #2af598 0%, #009efd 100%); }
+
+        .step-number {
+            font-size: 12px;
+            opacity: 0.9;
+            font-weight: 400;
+        }
+
+        .step-name {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        /* Arrow */
+        .arrow {
+            width: 50px;
+            height: 3px;
+            background: #667eea;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .arrow::after {
+            content: '→';
+            font-size: 24px;
+            color: #667eea;
+            margin-right: -10px;
+        }
+
+        /* Vertical Arrow */
+        .arrow-down {
+            width: 3px;
+            height: 30px;
+            background: #667eea;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .arrow-down::after {
+            content: '↓';
+            font-size: 24px;
+            color: #667eea;
+            position: absolute;
+            bottom: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* Info Box */
+        .info-box {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #555;
+        }
+
+        .info-box strong {
+            color: #667eea;
+        }
+
+        /* Detail Popup */
+        .detail-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            max-width: 500px;
+            width: 90%;
+            transition: transform 0.3s ease;
+        }
+
+        .detail-popup.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .detail-popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            display: none;
+        }
+
+        .detail-popup-overlay.show {
+            display: block;
+        }
+
+        .detail-popup h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+
+        .detail-popup p {
+            color: #666;
+            margin-bottom: 10px;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .detail-popup-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 30px;
+            height: 30px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            color: #666;
+            transition: all 0.3s ease;
+        }
+
+        .detail-popup-close:hover {
+            background: #e0e0e0;
+            color: #000;
+        }
+
+        /* Flowchart SVG */
+        .flowchart-svg {
+            width: 100%;
+            height: auto;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        /* Status Box */
+        .status-box {
+            display: inline-block;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 5px;
+        }
+
+        .status-nháp { background: #fff3cd; color: #856404; }
+        .status-chế-biến { background: #d1ecf1; color: #0c5460; }
+        .status-thanh-toán { background: #d4edda; color: #155724; }
+        .status-huỷ { background: #f8d7da; color: #721c24; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            .flow-box {
+                width: 140px;
+                font-size: 12px;
+                padding: 12px;
+                min-height: 70px;
+            }
+
+            .arrow {
+                width: 30px;
+                font-size: 16px;
+            }
+
+            h1 {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Flow Luồng Xử Lý Đơn Hàng POS HUBI</h1>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('flow-main')">📊 Flow Chính</button>
+            <button class="tab-btn" onclick="showTab('flow-payment')">💰 Flow Thanh Toán</button>
+            <button class="tab-btn" onclick="showTab('flow-cancel')">❌ Flow Hủy Đơn</button>
+            <button class="tab-btn" onclick="showTab('flow-states')">📋 Trạng Thái</button>
+            <button class="tab-btn" onclick="showTab('flow-management')">⚙️ Quản Lý Đơn</button>
+        </div>
+
+        <!-- TAB 1: FLOW CHÍNH -->
+        <div id="flow-main" class="tab-content active">
+            <div class="info-box">
+                <strong>📌 Luồng Bán Hàng Chính (Tab "Tại Chỗ")</strong><br>
+                Từ lúc khách ngồi vào cho đến khi thanh toán xong
+            </div>
+
+            <div class="flow-container">
+                <!-- Row 1 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-1" onclick="showDetail('step1')">
+                            <div class="step-number">BƯỚC 1</div>
+                            <div class="step-name">CHỌN BÀN</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-2" onclick="showDetail('step2')">
+                            <div class="step-number">BƯỚC 2</div>
+                            <div class="step-name">THÊM SẢN PHẨM</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-3" onclick="showDetail('step3')">
+                            <div class="step-number">BƯỚC 3</div>
+                            <div class="step-name">ĐIỀU CHỈNH SL</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow Down -->
+                <div style="text-align: center; height: 30px; position: relative;">
+                    <div class="arrow-down"></div>
+                </div>
+
+                <!-- Row 2 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-4" onclick="showDetail('step4')">
+                            <div class="step-number">BƯỚC 4</div>
+                            <div class="step-name">XÁC NHẬN</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-5" onclick="showDetail('step5')">
+                            <div class="step-number">BƯỚC 5</div>
+                            <div class="step-name">IN CHẾ BIẾN</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-6" onclick="showDetail('step6')">
+                            <div class="step-number">BƯỚC 6</div>
+                            <div class="step-name">CHỜ PHỤC VỤ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow Down -->
+                <div style="text-align: center; height: 30px; position: relative;">
+                    <div class="arrow-down"></div>
+                </div>
+
+                <!-- Row 3 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-7" onclick="showDetail('step7')">
+                            <div class="step-number">BƯỚC 7</div>
+                            <div class="step-name">TÍNH TIỀN</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-8" onclick="showDetail('step8')">
+                            <div class="step-number">BƯỚC 8</div>
+                            <div class="step-name">THANH TOÁN</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-1" onclick="showDetail('step9')">
+                            <div class="step-number">BƯỚC 9</div>
+                            <div class="step-name">HOÀN THÀNH</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: FLOW THANH TOÁN -->
+        <div id="flow-payment" class="tab-content">
+            <div class="info-box">
+                <strong>💰 Luồng Thanh Toán Chi Tiết</strong><br>
+                Các bước xử lý thanh toán khi khách yêu cầu
+            </div>
+
+            <div class="flow-container">
+                <!-- Row 1 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-1" onclick="showDetail('payment1')">
+                            <div class="step-number">BƯỚC 1</div>
+                            <div class="step-name">MỞ MODAL</div>
+                            <div class="status-box status-nháp">Hiển thị tổng tiền</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-2" onclick="showDetail('payment2')">
+                            <div class="step-number">BƯỚC 2</div>
+                            <div class="step-name">CHỌN PP TT</div>
+                            <div class="status-box status-chế-biến">Tiền mặt/CK/HUBI</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-3" onclick="showDetail('payment3')">
+                            <div class="step-number">BƯỚC 3</div>
+                            <div class="step-name">NHẬP TIỀN</div>
+                            <div class="status-box status-thanh-toán">Bàn phím số</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow Down -->
+                <div style="text-align: center; height: 30px; position: relative;">
+                    <div class="arrow-down"></div>
+                </div>
+
+                <!-- Row 2 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-4" onclick="showDetail('payment4')">
+                            <div class="step-number">BƯỚC 4</div>
+                            <div class="step-name">THÔNG TIN KH</div>
+                            <div class="status-box status-nháp">SĐT, Email, v.v...</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-5" onclick="showDetail('payment5')">
+                            <div class="step-number">BƯỚC 5</div>
+                            <div class="step-name">CHỌN HÓA ĐƠN</div>
+                            <div class="status-box status-chế-biến">Cá nhân/Doanh nghiệp</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-6" onclick="showDetail('payment6')">
+                            <div class="step-number">BƯỚC 6</div>
+                            <div class="step-name">HOÀN TẤT</div>
+                            <div class="status-box status-thanh-toán">Click nút Hoàn tất</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: FLOW HỦY ĐƠN -->
+        <div id="flow-cancel" class="tab-content">
+            <div class="info-box">
+                <strong>❌ Luồng Hủy Đơn Hàng</strong><br>
+                Các tùy chọn hủy đơn ở các trạng thái khác nhau
+            </div>
+
+            <div class="flow-container">
+                <!-- Row 1 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-1">
+                            <div class="step-number">TRẠNG THÁI</div>
+                            <div class="step-name">NHÁP</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-7" onclick="showDetail('cancel1')">
+                            <div class="step-number">HÀNH ĐỘNG</div>
+                            <div class="step-name">XÓA TRỰC TIẾP</div>
+                            <div class="status-box status-nháp">Hoặc Hủy đơn</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Separator -->
+                <div style="text-align: center; padding: 20px 0; color: #999;">━━━━━━━━━━</div>
+
+                <!-- Row 2 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-2">
+                            <div class="step-number">TRẠNG THÁI</div>
+                            <div class="step-name">CHỜ IN / CHẾ</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-8" onclick="showDetail('cancel2')">
+                            <div class="step-number">HÀNH ĐỘNG</div>
+                            <div class="step-name">CLICK HỦY ĐƠN</div>
+                            <div class="status-box status-huỷ">+ Xác nhận</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Separator -->
+                <div style="text-align: center; padding: 20px 0; color: #999;">━━━━━━━━━━</div>
+
+                <!-- Row 3 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-3">
+                            <div class="step-number">TRẠNG THÁI</div>
+                            <div class="step-name">THANH TOÁN</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-7" onclick="showDetail('cancel3')">
+                            <div class="step-number">HÀNH ĐỘNG</div>
+                            <div class="step-name">HỦYỀN HOÀN</div>
+                            <div class="status-box status-nháp">+ Tính lại tiền</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: TRẠNG THÁI -->
+        <div id="flow-states" class="tab-content">
+            <div class="info-box">
+                <strong>📋 Các Trạng Thái Đơn Hàng</strong><br>
+                Danh sách đầy đủ các trạng thái và chuyển tiếp giữa chúng
+            </div>
+
+            <svg class="flowchart-svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid meet">
+                <!-- NHÁP -->
+                <rect x="50" y="100" width="140" height="80" rx="8" fill="#fff3cd" stroke="#ffc107" stroke-width="2"/>
+                <text x="120" y="135" text-anchor="middle" font-size="14" font-weight="bold" fill="#856404">NHÁP</text>
+                <text x="120" y="160" text-anchor="middle" font-size="11" fill="#856404">(Draft)</text>
+
+                <!-- Arrow: NHÁP -> CHỜ IN -->
+                <path d="M 190 140 L 240 140" stroke="#667eea" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>
+
+                <!-- CHỜ IN -->
+                <rect x="240" y="100" width="140" height="80" rx="8" fill="#d1ecf1" stroke="#0c5460" stroke-width="2"/>
+                <text x="310" y="135" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c5460">CHỜ IN</text>
+                <text x="310" y="160" text-anchor="middle" font-size="11" fill="#0c5460">(Waiting)</text>
+
+                <!-- Arrow: CHỜ IN -> CHẾ BIẾN -->
+                <path d="M 380 140 L 430 140" stroke="#667eea" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>
+
+                <!-- CHẾ BIẾN -->
+                <rect x="430" y="100" width="140" height="80" rx="8" fill="#d4edda" stroke="#155724" stroke-width="2"/>
+                <text x="500" y="135" text-anchor="middle" font-size="14" font-weight="bold" fill="#155724">CHẾ BIẾN</text>
+                <text x="500" y="160" text-anchor="middle" font-size="11" fill="#155724">(Preparing)</text>
+
+                <!-- Arrow: CHẾ BIẾN -> CHỜ THANH -->
+                <path d="M 570 140 L 620 140" stroke="#667eea" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>
+
+                <!-- CHỜ THANH TOÁN -->
+                <rect x="620" y="100" width="140" height="80" rx="8" fill="#e2e3e5" stroke="#383d41" stroke-width="2"/>
+                <text x="690" y="130" text-anchor="middle" font-size="12" font-weight="bold" fill="#383d41">CHỜ THANH</text>
+                <text x="690" y="150" text-anchor="middle" font-size="12" font-weight="bold" fill="#383d41">TOÁN</text>
+                <text x="690" y="170" text-anchor="middle" font-size="10" fill="#383d41">(Waiting Payment)</text>
+
+                <!-- Arrow: CHỜ THANH -> ĐÃ THANH -->
+                <path d="M 760 140 L 810 140" stroke="#667eea" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>
+
+                <!-- ĐÃ THANH TOÁN -->
+                <rect x="810" y="100" width="140" height="80" rx="8" fill="#d4edda" stroke="#155724" stroke-width="2" stroke-dasharray="5,5"/>
+                <text x="880" y="135" text-anchor="middle" font-size="14" font-weight="bold" fill="#155724">ĐÃ THANH</text>
+                <text x="880" y="160" text-anchor="middle" font-size="11" fill="#155724">(Paid)</text>
+
+                <!-- HỦY (curved arrow from various states) -->
+                <path d="M 120 180 L 120 250 L 950 250 L 950 180" stroke="#dc3545" stroke-width="2" fill="none" stroke-dasharray="5,5" marker-end="url(#arrowhead-danger)"/>
+                <rect x="900" y="260" width="100" height="60" rx="8" fill="#f8d7da" stroke="#721c24" stroke-width="2"/>
+                <text x="950" y="288" text-anchor="middle" font-size="14" font-weight="bold" fill="#721c24">HỦY</text>
+                <text x="950" y="308" text-anchor="middle" font-size="11" fill="#721c24">(Cancelled)</text>
+
+                <!-- Legend -->
+                <text x="50" y="380" font-size="16" font-weight="bold" fill="#333">Chú Thích:</text>
+                
+                <rect x="50" y="410" width="20" height="20" rx="4" fill="#fff3cd" stroke="#ffc107" stroke-width="2"/>
+                <text x="80" y="425" font-size="12" fill="#333">Trạng thái đang nhập</text>
+
+                <rect x="50" y="450" width="20" height="20" rx="4" fill="#d1ecf1" stroke="#0c5460" stroke-width="2"/>
+                <text x="80" y="465" font-size="12" fill="#333">Trạng thái chờ xử lý</text>
+
+                <rect x="50" y="490" width="20" height="20" rx="4" fill="#d4edda" stroke="#155724" stroke-width="2"/>
+                <text x="80" y="505" font-size="12" fill="#333">Trạng thái đang xử lý hoặc hoàn tất</text>
+
+                <rect x="50" y="530" width="20" height="20" rx="4" fill="#f8d7da" stroke="#721c24" stroke-width="2"/>
+                <text x="80" y="545" font-size="12" fill="#333">Trạng thái hủy</text>
+
+                <line x1="50" y1="580" x2="70" y2="580" stroke="#667eea" stroke-width="2" marker-end="url(#arrowhead)"/>
+                <text x="80" y="585" font-size="12" fill="#333">Chuyển tiếp bình thường</text>
+
+                <line x1="50" y1="620" x2="70" y2="620" stroke="#dc3545" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#arrowhead-danger)"/>
+                <text x="80" y="625" font-size="12" fill="#333">Chuyển tiếp huỷ (từ bất kỳ trạng thái nào)</text>
+
+                <!-- Marker definitions -->
+                <defs>
+                    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#667eea"/>
+                    </marker>
+                    <marker id="arrowhead-danger" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#dc3545"/>
+                    </marker>
+                </defs>
+            </svg>
+        </div>
+
+        <!-- TAB 5: QUẢN LÝ ĐƠN -->
+        <div id="flow-management" class="tab-content">
+            <div class="info-box">
+                <strong>⚙️ Quản Lý Đơn Hàng (Tab "Bán Hàng")</strong><br>
+                Luồng xem và quản lý các đơn hàng theo trạng thái
+            </div>
+
+            <div class="flow-container">
+                <!-- Row 1 -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-1" onclick="showDetail('mgmt1')">
+                            <div class="step-number">BƯỚC 1</div>
+                            <div class="step-name">CHỌN TAB TRẠNG THÁI</div>
+                            <div class="status-box status-nháp">Mới/Chế/Tạm/TT/Huỷ</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-2" onclick="showDetail('mgmt2')">
+                            <div class="step-number">BƯỚC 2</div>
+                            <div class="step-name">XEM DS ĐƠN</div>
+                            <div class="status-box status-chế-biến">Mã, tiền, thời gian</div>
+                        </div>
+                    </div>
+                    <div class="arrow"></div>
+                    <div class="flow-item">
+                        <div class="flow-box step-3" onclick="showDetail('mgmt3')">
+                            <div class="step-number">BƯỚC 3</div>
+                            <div class="step-name">CHỌN ĐƠN</div>
+                            <div class="status-box status-thanh-toán">Chi tiết hiển thị</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow Down -->
+                <div style="text-align: center; height: 30px; position: relative;">
+                    <div class="arrow-down"></div>
+                </div>
+
+                <!-- Row 2: Actions -->
+                <div class="flow-row">
+                    <div class="flow-item">
+                        <div class="flow-box step-4" onclick="showDetail('mgmt4')">
+                            <div class="step-number">HÀNH ĐỘNG 1</div>
+                            <div class="step-name">IN CHẾ BIẾN</div>
+                            <div class="status-box status-nháp">In lại cho bếp</div>
+                        </div>
+                    </div>
+                    <div style="width: 80px; text-align: center; color: #999;">HOẶC</div>
+                    <div class="flow-item">
+                        <div class="flow-box step-5" onclick="showDetail('mgmt5')">
+                            <div class="step-number">HÀNH ĐỘNG 2</div>
+                            <div class="step-name">TẠIM TÍNH</div>
+                            <div class="status-box status-chế-biến">Xem lại tiền</div>
+                        </div>
+                    </div>
+                    <div style="width: 80px; text-align: center; color: #999;">HOẶC</div>
+                    <div class="flow-item">
+                        <div class="flow-box step-6" onclick="showDetail('mgmt6')">
+                            <div class="step-number">HÀNH ĐỘNG 3</div>
+                            <div class="step-name">THANH TOÁN</div>
+                            <div class="status-box status-thanh-toán">Xử lý TT</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail Popup -->
+    <div class="detail-popup-overlay" id="overlay" onclick="closeDetail()"></div>
+    <div class="detail-popup" id="detailPopup">
+        <button class="detail-popup-close" onclick="closeDetail()">×</button>
+        <div id="detailContent"></div>
+    </div>
+
+    <script>
+        const details = {
+            step1: {
+                title: 'BƯỚC 1: CHỌN BÀN',
+                content: `
+                    <p><strong>Hành động:</strong> Nhân viên click vào một bàn từ sidebar trái</p>
+                    <p><strong>Kết quả:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Nếu đang có order ở bàn khác → Modal cảnh báo chuyển bàn</li>
+                        <li>Chọn "Tiếp tục order" hoặc "Lưu & chuyển bàn"</li>
+                        <li>Tên bàn hiển thị ở sidebar phải</li>
+                    </ul>
+                    <p><strong>Trạng thái:</strong> Bàn chuyển sang "Đang phục vụ"</p>
+                `
+            },
+            step2: {
+                title: 'BƯỚC 2: THÊM SẢN PHẨM',
+                content: `
+                    <p><strong>Hành động:</strong> Chọn sản phẩm từ menu giữa</p>
+                    <p><strong>Tùy chọn:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Tìm kiếm: "Tìm môn ăn, đồ uống..."</li>
+                        <li>Lọc danh mục: Tất cả / Đồ ăn / Thức uống</li>
+                        <li>Click sản phẩm để thêm</li>
+                    </ul>
+                    <p><strong>Kết quả:</strong> Sản phẩm xuất hiện ở sidebar phải với trạng thái "Chờ xác nhận"</p>
+                `
+            },
+            step3: {
+                title: 'BƯỚC 3: ĐIỀU CHỈNH SỐ LƯỢNG',
+                content: `
+                    <p><strong>Hành động:</strong> Thay đổi số lượng sản phẩm</p>
+                    <p><strong>Các cách:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Nút "-" để giảm số lượng</li>
+                        <li>Nút "+" để tăng số lượng</li>
+                        <li>Click nút xóa (☒) để bỏ sản phẩm</li>
+                    </ul>
+                    <p><strong>Hiển thị:</strong> Tổng tiền tạm tính cập nhật tự động</p>
+                `
+            },
+            step4: {
+                title: 'BƯỚC 4: XÁC NHẬN',
+                content: `
+                    <p><strong>Hành động:</strong> Click nút "Xác nhận"</p>
+                    <p><strong>Kết quả:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Đơn chuyển sang trạng thái "Chờ in"</li>
+                        <li>Nút "Xác nhận" biến mất, hiện nút "In chế biến"</li>
+                        <li>Không thể thêm sản phẩm mới cho đến khi xác nhận xong</li>
+                    </ul>
+                    <p><strong>Lưu ý:</strong> Bước này không bắt buộc, có thể bỏ qua nếu muốn in luôn</p>
+                `
+            },
+            step5: {
+                title: 'BƯỚC 5: IN CHẾ BIẾN',
+                content: `
+                    <p><strong>Hành động:</strong> Click nút "In chế biến"</p>
+                    <p><strong>Kết quả:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>In hoá đơn cho bếp (in thực hoặc ghi nhận)</li>
+                        <li>Đơn chuyển sang trạng thái "Chế biến"</li>
+                        <li>Bếp bắt đầu chuẩn bị món ăn</li>
+                    </ul>
+                    <p><strong>Tab "Bán hàng":</strong> Đơn xuất hiện ở phần "Chế biến"</p>
+                `
+            },
+            step6: {
+                title: 'BƯỚC 6: CHỜ PHỤC VỤ',
+                content: `
+                    <p><strong>Trạng thái:</strong> Bếp đang chuẩn bị món ăn</p>
+                    <p><strong>Hành động nhân viên:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Theo dõi tiến độ bếp</li>
+                        <li>Khi món xong, đưa tới bàn khách</li>
+                        <li>Xác nhận với hệ thống (nếu cần)</li>
+                    </ul>
+                    <p><strong>Thời gian:</strong> Hiển thị trên bàn từ lúc order</p>
+                `
+            },
+            step7: {
+                title: 'BƯỚC 7: TÍNH TIỀN',
+                content: `
+                    <p><strong>Hành động:</strong> Click nút "Tạm Tính"</p>
+                    <p><strong>Kết quả:</strong> Xem lại danh sách sản phẩm và tổng tiền</p>
+                    <p><strong>Tùy chọn:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Kiểm tra số lượng và giá cả</li>
+                        <li>Có thể chỉnh sửa nếu khách thay đổi</li>
+                        <li>Nhân viên gọi khách thanh toán</li>
+                    </ul>
+                `
+            },
+            step8: {
+                title: 'BƯỚC 8: THANH TOÁN',
+                content: `
+                    <p><strong>Hành động:</strong> Click nút "Thanh Toán"</p>
+                    <p><strong>Kết quả:</strong> Modal thanh toán hiện lên với các bước:</p>
+                    <ul style="margin-left: 15px;">
+                        <li>Chọn phương thức thanh toán</li>
+                        <li>Nhập tiền khách đưa</li>
+                        <li>Nhập thông tin khách (tùy chọn)</li>
+                        <li>Chọn loại hóa đơn</li>
+                        <li>Click "Hoàn tất"</li>
+                    </ul>
+                    <p><strong>Xem chi tiết:</strong> Tab "Flow Thanh Toán"</p>
+                `
+            },
+            step9: {
+                title: 'BƯỚC 9: HOÀN THÀNH',
+                content: `
+                    <p><strong>Kết quả cuối cùng:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Đơn chuyển sang trạng thái "Đã thanh toán"</li>
+                        <li>Bàn trở lại trạng thái "Trống"</li>
+                        <li>Tổng tạm tính của bàn cập nhật</li>
+                        <li>Nhân viên dọn bàn</li>
+                    </ul>
+                    <p><strong>Sẵn sàng:</strong> Bàn sẵn sàng cho khách tiếp theo</p>
+                `
+            },
+            payment1: {
+                title: 'THANH TOÁN - BƯỚC 1: MỞ MODAL',
+                content: `
+                    <p><strong>Hành động:</strong> Click nút "Thanh Toán"</p>
+                    <p><strong>Hiển thị:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Tiêu đề: "Thanh Toán"</li>
+                        <li>Tổng tiền cần trả: XXXXXđ (to đỏ)</li>
+                        <li>Nút đóng (X) ở góc trên phải</li>
+                    </ul>
+                `
+            },
+            payment2: {
+                title: 'THANH TOÁN - BƯỚC 2: CHỌN PHƯƠNG THỨC',
+                content: `
+                    <p><strong>Tùy chọn phương thức thanh toán:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li><strong>Tiền mặt</strong> (Default) - Phổ biến nhất</li>
+                        <li><strong>Chuyển khoản</strong> (Bank transfer)</li>
+                        <li><strong>HUBI</strong> (e-wallet) - Ứng dụng của công ty</li>
+                    </ul>
+                    <p><strong>Mặc định:</strong> Tiền mặt</p>
+                `
+            },
+            payment3: {
+                title: 'THANH TOÁN - BƯỚC 3: NHẬP TIỀN',
+                content: `
+                    <p><strong>Khi chọn "Tiền mặt":</strong></p>
+                    <p><strong>Nhập tiền khách đưa:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Nút nhanh: "Đủ tiền", 50K, 100K, 200K, 500K</li>
+                        <li>Hoặc bàn phím số: 1-9, 00, 0, xóa (⌫)</li>
+                    </ul>
+                    <p><strong>Hệ thống tự tính:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Khách đưa: XXXXXđ</li>
+                        <li>Còn thiếu: XXXXXđ (nếu chưa đủ)</li>
+                    </ul>
+                    <p><strong>Lưu ý:</strong> Phải nhận đủ tiền mới hoàn tất (chưa hỗ trợ công nợ)</p>
+                `
+            },
+            payment4: {
+                title: 'THANH TOÁN - BƯỚC 4: THÔNG TIN KHÁCH',
+                content: `
+                    <p><strong>Các trường (tất cả tùy chọn):</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Số điện thoại</li>
+                        <li>Tên khách hàng</li>
+                        <li>Email</li>
+                        <li>Địa chỉ</li>
+                    </ul>
+                    <p><strong>Lưu ý:</strong> Không bắt buộc, nhưng nên nhập để lưu lịch sử</p>
+                `
+            },
+            payment5: {
+                title: 'THANH TOÁN - BƯỚC 5: CHỌN HÓA ĐƠN',
+                content: `
+                    <p><strong>Loại xuất hóa đơn:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li><strong>Xuất cá nhân</strong> (Default) - Hóa đơn đơn giản</li>
+                        <li><strong>Xuất doanh nghiệp</strong> - Cần thêm thông tin:</li>
+                        <ul style="margin-left: 30px;">
+                            <li>Mã số thuế cá nhân</li>
+                            <li>Tên cá nhân</li>
+                        </ul>
+                    </ul>
+                `
+            },
+            payment6: {
+                title: 'THANH TOÁN - BƯỚC 6: HOÀN TẤT',
+                content: `
+                    <p><strong>Hành động:</strong> Click nút "Hoàn tất"</p>
+                    <p><strong>Kiểm tra trước:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>✓ Tiền nhận đủ</li>
+                        <li>✓ Thông tin khách (nếu cần)</li>
+                        <li>✓ Loại hóa đơn đã chọn</li>
+                    </ul>
+                    <p><strong>Kết quả:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Thanh toán thành công</li>
+                        <li>In hóa đơn (tự động hoặc tuỳ chọn)</li>
+                        <li>Đơn chuyển sang trạng thái "Đã thanh toán"</li>
+                    </ul>
+                `
+            },
+            cancel1: {
+                title: 'HỦY ĐƠN - TRẠNG THÁI NHÁP',
+                content: `
+                    <p><strong>Khi đơn ở trạng thái "NHÁP":</strong></p>
+                    <p><strong>Tùy chọn 1:</strong> Xóa sản phẩm trực tiếp từ sidebar phải</p>
+                    <ul style="margin-left: 15px;">
+                        <li>Click nút xóa (☒) cho từng sản phẩm</li>
+                        <li>Khi hết sản phẩm → đơn trở về trống</li>
+                    </ul>
+                    <p><strong>Tùy chọn 2:</strong> Click nút "Hủy đơn"</p>
+                    <ul style="margin-left: 15px;">
+                        <li>Toàn bộ đơn bị xóa</li>
+                        <li>Bàn trở lại trạng thái "Trống"</li>
+                    </ul>
+                `
+            },
+            cancel2: {
+                title: 'HỦY ĐƠN - TRẠNG THÁI CHẻ BIẾN',
+                content: `
+                    <p><strong>Khi đơn ở trạng thái "CHỜ IN" hoặc "CHẾ BIẾN":</strong></p>
+                    <p><strong>Hành động:</strong> Click nút "Hủy đơn"</p>
+                    <p><strong>Quá trình:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Modal xác nhận hủy</li>
+                        <li>Xác nhận → Đơn chuyển sang "HUỶ"</li>
+                    </ul>
+                    <p><strong>Kết quả:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Đơn bị hủy (không thể khôi phục)</li>
+                        <li>Bàn trở lại "Trống" (nếu là bàn duy nhất)</li>
+                        <li>Hệ thống ghi nhận huỷ</li>
+                    </ul>
+                `
+            },
+            cancel3: {
+                title: 'HỦY ĐƠN - TRẠNG THÁI THANH TOÁN',
+                content: `
+                    <p><strong>Khi đơn ở trạng thái "CHỜ THANH TOÁN" hoặc sau TT:</strong></p>
+                    <p><strong>Tình huống:</strong> Khách thay đổi quyết định, muốn bỏ vài món</p>
+                    <p><strong>Hành động:</strong> Click "Hủy đơn"</p>
+                    <p><strong>Quá trình:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Hủy toàn bộ đơn (hoặc một phần nếu hỗ trợ)</li>
+                        <li>Tính lại tiền</li>
+                        <li>Hoàn tiền cho khách (nếu đã thanh toán)</li>
+                    </ul>
+                    <p><strong>Lưu ý:</strong> Cần kiểm tra kỹ trước khi xác nhận hủy</p>
+                `
+            },
+            mgmt1: {
+                title: 'QUẢN LÝ - BƯỚC 1: CHỌN TAB TRẠNG THÁI',
+                content: `
+                    <p><strong>Vị trí:</strong> Sidebar trái - Phần "Trạng thái đơn"</p>
+                    <p><strong>Các tab:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li><strong>"Mới nhận"</strong> - Đơn vừa tạo (7 đơn)</li>
+                        <li><strong>"Chế biến"</strong> - Đang chuẩn bị (3 đơn)</li>
+                        <li><strong>"Tạm tính"</strong> - Chờ thanh toán (1 đơn)</li>
+                        <li><strong>"Thanh toán"</strong> - Lịch sử TT (12 đơn)</li>
+                        <li><strong>"Huỷ"</strong> - Đơn bị hủy (2 đơn)</li>
+                    </ul>
+                `
+            },
+            mgmt2: {
+                title: 'QUẢN LÝ - BƯỚC 2: XEM DANH SÁCH ĐƠN',
+                content: `
+                    <p><strong>Khu giữa:</strong> Hiển thị danh sách đơn hàng</p>
+                    <p><strong>Thông tin mỗi đơn:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Mã đơn: VD "DH2607090003"</li>
+                        <li>Tổng tiền: 605,000đ</li>
+                        <li>Trạng thái: "Nháp", "Chờ thanh toán", v.v...</li>
+                        <li>Thời gian: "14:57 09/07"</li>
+                        <li>Tên khách (nếu có): "Nguyễn Khải"</li>
+                    </ul>
+                    <p><strong>Tính năng:</strong> Nút "Tải lại" để làm tươi danh sách</p>
+                `
+            },
+            mgmt3: {
+                title: 'QUẢN LÝ - BƯỚC 3: CHỌN ĐƠN',
+                content: `
+                    <p><strong>Hành động:</strong> Click vào một đơn trong danh sách</p>
+                    <p><strong>Kết quả:</strong> Chi tiết đơn hiển thị ở sidebar phải</p>
+                    <ul style="margin-left: 15px;">
+                        <li>Danh sách sản phẩm trong đơn</li>
+                        <li>Số lượng từng món</li>
+                        <li>Giá tiền</li>
+                        <li>Tổng tiền</li>
+                        <li>Các nút hành động</li>
+                    </ul>
+                `
+            },
+            mgmt4: {
+                title: 'QUẢN LÝ - HÀNH ĐỘNG 1: IN CHẾ BIẾN',
+                content: `
+                    <p><strong>Khi:</strong> Đơn đang ở trạng thái "Chế biến" hoặc "Tạm tính"</p>
+                    <p><strong>Hành động:</strong> Click nút "In chế biến"</p>
+                    <p><strong>Kết quả:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>In lại hoá đơn chế biến cho bếp</li>
+                        <li>Bếp nhận được yêu cầu mới</li>
+                    </ul>
+                    <p><strong>Lý do:</strong> Bếp quên hoặc đơn bị thất lạc</p>
+                `
+            },
+            mgmt5: {
+                title: 'QUẢN LÝ - HÀNH ĐỘNG 2: TẠIM TÍNH',
+                content: `
+                    <p><strong>Khi:</strong> Muốn xem lại tổng tiền chi tiết</p>
+                    <p><strong>Hành động:</strong> Click nút "Tạm Tính"</p>
+                    <p><strong>Hiển thị:</strong></p>
+                    <ul style="margin-left: 15px;">
+                        <li>Danh sách sản phẩm đủ chi tiết</li>
+                        <li>Giá từng món</li>
+                        <li>Tổng tiền</li>
+                    </ul>
+                    <p><strong>Tác dụng:</strong> Kiểm tra trước khi thanh toán</p>
+                `
+            },
+            mgmt6: {
+                title: 'QUẢN LÝ - HÀNH ĐỘNG 3: THANH TOÁN',
+                content: `
+                    <p><strong>Khi:</strong> Đơn ở trạng thái "Chờ thanh toán" hoặc "Tạm tính"</p>
+                    <p><strong>Hành động:</strong> Click nút "Thanh Toán"</p>
+                    <p><strong>Kết quả:</strong> Mở modal thanh toán (xem tab "Flow Thanh Toán")</p>
+                    <p><strong>Lợi ích:</strong> Quản lý từ một nơi duy nhất, không cần quay lại Tab "Tại Chỗ"</p>
+                `
+            }
+        };
+
+        function showTab(tabId) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            // Remove active class from all buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabId).classList.add('active');
+            // Add active class to clicked button
+            event.target.classList.add('active');
+        }
+
+        function showDetail(detailId) {
+            const detail = details[detailId];
+            if (!detail) return;
+
+            document.getElementById('detailContent').innerHTML = `
+                <h2>${detail.title}</h2>
+                ${detail.content}
+            `;
+            document.getElementById('detailPopup').classList.add('show');
+            document.getElementById('overlay').classList.add('show');
+        }
+
+        function closeDetail() {
+            document.getElementById('detailPopup').classList.remove('show');
+            document.getElementById('overlay').classList.remove('show');
+        }
+
+        // Close popup on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeDetail();
+            }
+        });
+    </script>
+</body>
+</html>
